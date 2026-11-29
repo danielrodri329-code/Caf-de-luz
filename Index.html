@@ -152,6 +152,10 @@ body{font-family:'Outfit',sans-serif;background:var(--bg);color:var(--cream);hei
 .empty-state{text-align:center;padding:40px 20px;color:var(--muted2);}
 .empty-state .ei{font-size:42px;margin-bottom:10px;}
 .empty-state p{font-size:13px;line-height:1.6;}
+.submenu-item-name,.config-item-name,.cat-item{font-size:17px}
+.submenu-item-price,.config-item-price{font-size:16px}
+.cat-item-ico,.fbico{font-size:24px}
+.submenu-add-btn{min-width:44px;min-height:44px}
 </style>
 </head>
 <body>
@@ -169,7 +173,7 @@ body{font-family:'Outfit',sans-serif;background:var(--bg);color:var(--cream);hei
   <div class="selector-footer">
     <button class="footer-btn" id="btnDash"><span class="fbico">📊</span>Resumen</button>
     <button class="footer-btn" id="btnHist"><span class="fbico">📋</span>Historial</button>
-    <button class="footer-btn" id="btnConf"><span class="fbico">✏️</span>Precios</button>
+    <button class="footer-btn" id="btnConf"><span class="fbico">✏️</span>Productos</button>
   </div>
 </div>
 
@@ -308,7 +312,7 @@ var MENU0 = [
     {n:"Shots de aguardiente",p:5000},{n:"Cerveza Nacional",p:5000},{n:"Cerveza Bruder",p:7000}]},
   {cat:"Postobon y Mas",ico:"🥤",ed:true,items:[
     {n:"Coca-Cola",p:3000},{n:"Postobon Manzana",p:2500},{n:"Postobon Uva",p:2500},
-    {n:"Postobon Naranja",p:2500},{n:"Postobon Hit",p:2500},{n:"Agua mineral",p:2000},
+    {n:"Postobon Naranja",p:2500},{n:"Postobon Hit",p:2500},{n:"Agua mineral",p:3000},
     {n:"Paletas de Arandano",p:3000}]}
 ];
 
@@ -330,10 +334,46 @@ function save(){try{localStorage.setItem('cdl4',JSON.stringify(st));}catch(e){}}
 
 var st=load(), mesa=1, catSel=null, eCat=null, eIdx=null, nCat=null, hFil='hoy';
 
+if (!st.cartaActualizada) {
+  const precios = {"Milo caliente":8000,"Avena caliente":7000,"Agua panela con queso":8000,"Avena helada":9000,"Frozen Moka":11000,"Shakerato de limon":9000,"Limonada natural":8000,"Limonada de coco":10000,"Limonada cerezada":10000,"Limonada de hierbabuena":10000,"Shots de aguardiente":7000,"Cerveza Bruder":5000};
+  for (const categoria of st.menu) {
+    for (const producto of categoria.items) {
+      if (producto.n in precios) producto.p = precios[producto.n];
+      if (categoria.cat === 'Helados') producto.p = 3500;
+      if (producto.n.startsWith('Malteada ')) producto.p = 12000;
+      if (producto.n === 'Coca-Cola') { producto.n = 'Coca-Cola 250 ml'; producto.p = 3000; }
+    }
+  }
+  st.menu.find(c => c.cat === 'Bebidas Frias').items.push({n:'Affogato',p:12000});
+  st.menu.find(c => c.cat === 'Licores y Cervezas').items.push({n:'Club Colombia',p:6000});
+  st.menu.find(c => c.cat === 'Postobon y Mas').items.push({n:'Coca-Cola 400 ml',p:4500});
+  st.menu.push({cat:'Sodas saborizadas',ico:'🍹',items:['Mango maduro','Liche','Manzana verde'].map(n => ({n,p:12000}))});
+  st.cartaActualizada = true;
+  save();
+}
+if (!st.preciosSodasConfirmados) {
+  const sodas = st.menu.find(categoria => categoria.cat === 'Sodas saborizadas');
+  if (sodas) {
+    for (const producto of sodas.items) {
+      if (['Mango maduro', 'Liche', 'Manzana verde'].includes(producto.n)) producto.p = 12000;
+    }
+    st.preciosSodasConfirmados = true;
+    save();
+  }
+}
+if (!st.precioAguaMineralActualizado) {
+  for (const categoria of st.menu) {
+    for (const producto of categoria.items) {
+      if (producto.n === 'Agua mineral') producto.p = 3000;
+    }
+  }
+  st.precioAguaMineralActualizado = true;
+  save();
+}
 function g(id){return document.getElementById(id);}
-function fmt(n){return '$'+Math.round(n||0).toLocaleString('es-CO');}
+function fmt(n){if(n===null)return 'Precio pendiente';return '$'+Math.round(n||0).toLocaleString('es-CO');}
 function hora(){return new Date().toLocaleTimeString('es-CO',{hour:'2-digit',minute:'2-digit'});}
-function dKey(d){return (d||new Date()).toISOString().split('T')[0];}
+function dKey(d){return new Date(+(d||new Date())-90*60000).toISOString().split('T')[0];}
 function toast(msg){var t=g('toast');t.textContent=msg;t.classList.add('show');setTimeout(function(){t.classList.remove('show');},2200);}
 function closeM(id){g(id).classList.remove('open');}
 function totM(m){return (st.mesas[m]||[]).reduce(function(s,i){return s+i.p*i.qty;},0);}
@@ -401,8 +441,8 @@ function rSub(ci){
 
 function addItem(ci,ii){
   var it=st.menu[ci].items[ii], ped=st.mesas[mesa], ex=null;
-  for(var x=0;x<ped.length;x++){if(ped[x].n===it.n){ex=ped[x];break;}}
-  if(ex)ex.qty++;else ped.push({n:it.n,p:it.p,qty:1});
+  for(var x=0;x<ped.length;x++){if(ped[x].n===it.n&&ped[x].p===it.p){ex=ped[x];break;}}
+  if(it.p===null){toast('Configura el precio en Productos');return;}if(ex)ex.qty++;else ped.push({n:it.n,p:it.p,qty:1});
   save(); rOrder(); toast('+ '+it.n);
 }
 
@@ -464,7 +504,21 @@ function rDash(){
   var mg='';for(var mm=1;mm<=9;mm++){var tt=totM(mm),ac=tt>0;mg+='<div class="dash-mesa-card'+(ac?' activa':'')+'" data-m="'+mm+'"><div class="dash-mesa-num">Mesa '+mm+'</div>'+(ac?'<div class="dash-mesa-tot">'+fmt(tt)+'</div>':'<div style="font-size:10px;color:#3a3428;margin-top:3px">Libre</div>')+'</div>';}
   var rec=st.hist.slice().reverse().slice(0,6);
   var rh=rec.length?rec.map(function(h){return'<div class="venta-card"><div class="venta-card-head"><div><div class="venta-mesa-tag">Mesa '+h.mesa+'</div><div class="venta-time">'+h.fecha+' - '+h.hora+'</div></div><div class="venta-monto">'+fmt(h.total)+'</div></div><div class="venta-desc">'+h.items.length+' productos</div></div>';}).join(''):'<div class="empty-state"><div class="ei">📭</div><p>Sin ventas aun</p></div>';
-  g('dashBody').innerHTML='<div class="dash-stats"><div class="dash-stat featured"><div class="dash-stat-label">Ventas hoy</div><div class="dash-stat-val">'+fmt(th)+'</div><div class="dash-stat-sub">'+vh.length+' cobros</div></div><div class="dash-stat"><div class="dash-stat-label">Mesas activas</div><div class="dash-stat-val">'+ma+'</div><div class="dash-stat-sub">de 9 mesas</div></div><div class="dash-stat"><div class="dash-stat-label">En curso</div><div class="dash-stat-val">'+fmt(ec)+'</div><div class="dash-stat-sub">sin cobrar</div></div><div class="dash-stat"><div class="dash-stat-label">Total historico</div><div class="dash-stat-val">'+fmt(ta)+'</div><div class="dash-stat-sub">'+st.hist.length+' ventas</div></div></div><div class="section-sep">Estado de mesas</div><div class="dash-mesas-grid">'+mg+'</div><div class="section-sep">Ultimas ventas</div>'+rh;
+  g('dashBody').innerHTML='<div class="dash-stats"><div class="dash-stat featured"><div class="dash-stat-label">Ventas jornada · cierre 8:30 p. m.</div><div class="dash-stat-val">'+fmt(th)+'</div><div class="dash-stat-sub">'+vh.length+' cobros</div></div><div class="dash-stat"><div class="dash-stat-label">Mesas activas</div><div class="dash-stat-val">'+ma+'</div><div class="dash-stat-sub">de 9 mesas</div></div><div class="dash-stat"><div class="dash-stat-label">En curso</div><div class="dash-stat-val">'+fmt(ec)+'</div><div class="dash-stat-sub">sin cobrar</div></div><div class="dash-stat"><div class="dash-stat-label">Total historico</div><div class="dash-stat-val">'+fmt(ta)+'</div><div class="dash-stat-sub">'+st.hist.length+' ventas</div></div></div><div class="section-sep">Estado de mesas</div><div class="dash-mesas-grid">'+mg+'</div><div class="section-sep">Ultimas ventas</div>'+rh;
+  const unidades = new Map();
+  for (const venta of vh) {
+    for (const item of venta.items) unidades.set(item.n, (unidades.get(item.n) || 0) + item.qty);
+  }
+  const titulo = document.createElement('h3');
+  titulo.textContent = 'Más vendidos de la jornada';
+  const lista = document.createElement('ol');
+  for (const [nombre, cantidad] of [...unidades].sort((a,b) => b[1]-a[1])) {
+    const fila = document.createElement('li');
+    fila.textContent = nombre + ' · ' + cantidad + ' unidades';
+    lista.append(fila);
+  }
+  if (!unidades.size) lista.textContent = 'Aún no hay productos cobrados.';
+  g('dashBody').children[0].after(titulo,lista);
   g('dashBody').querySelectorAll('.dash-mesa-card').forEach(function(c){c.addEventListener('click',function(){openMesa(parseInt(c.getAttribute('data-m')));});});
 }
 
@@ -505,7 +559,7 @@ function rConf(fil){
       var ii=cat.items.indexOf(it);
       h+='<div class="config-item"><span class="config-item-name">'+it.n+'</span><span class="config-item-price">'+fmt(it.p)+'</span><button class="config-edit-btn" data-ci="'+ci+'" data-ii="'+ii+'">Editar</button></div>';
     });
-    if(!fil&&cat.ed)h+='<button class="config-add-btn" data-ci="'+ci+'">+ Agregar a '+cat.cat+'</button>';
+    if(!fil)h+='<button class="config-add-btn" data-ci="'+ci+'">+ Agregar a '+cat.cat+'</button>';
     div.innerHTML=h;
     div.querySelectorAll('.config-edit-btn').forEach(function(b){b.addEventListener('click',function(){openEdit(parseInt(b.getAttribute('data-ci')),parseInt(b.getAttribute('data-ii')));});});
     var ab=div.querySelector('.config-add-btn');if(ab)ab.addEventListener('click',function(){openNuevo(parseInt(ab.getAttribute('data-ci')));});
@@ -538,6 +592,13 @@ g('btnSaveNuevo').addEventListener('click',saveNuevo);
 g('configSearch').addEventListener('input',function(){rConf(this.value);});
 document.querySelectorAll('.modal-overlay').forEach(function(el){el.addEventListener('click',function(e){if(e.target===el)el.classList.remove('open');});});
 
+let jornadaActual = dKey();
+setInterval(function() {
+  if (jornadaActual === dKey()) return;
+  jornadaActual = dKey();
+  if (g('s-dashboard').classList.contains('active')) rDash();
+  if (g('s-historial').classList.contains('active')) rHist(hFil);
+}, 1000);
 go('sel');
 })();
 </script>
