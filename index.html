@@ -347,9 +347,19 @@ if (!st.cartaActualizada) {
   st.menu.find(c => c.cat === 'Bebidas Frias').items.push({n:'Affogato',p:12000});
   st.menu.find(c => c.cat === 'Licores y Cervezas').items.push({n:'Club Colombia',p:6000});
   st.menu.find(c => c.cat === 'Postobon y Mas').items.push({n:'Coca-Cola 400 ml',p:4500});
-  st.menu.push({cat:'Sodas saborizadas',ico:'🍹',items:['Mango maduro','Liche','Manzana verde'].map(n => ({n,p:null}))});
+  st.menu.push({cat:'Sodas saborizadas',ico:'🍹',items:['Mango maduro','Liche','Manzana verde'].map(n => ({n,p:12000}))});
   st.cartaActualizada = true;
   save();
+}
+if (!st.preciosSodasConfirmados) {
+  const sodas = st.menu.find(categoria => categoria.cat === 'Sodas saborizadas');
+  if (sodas) {
+    for (const producto of sodas.items) {
+      if (['Mango maduro', 'Liche', 'Manzana verde'].includes(producto.n)) producto.p = 12000;
+    }
+    st.preciosSodasConfirmados = true;
+    save();
+  }
 }
 function g(id){return document.getElementById(id);}
 function fmt(n){if(n===null)return 'Precio pendiente';return '$'+Math.round(n||0).toLocaleString('es-CO');}
