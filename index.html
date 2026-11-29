@@ -312,7 +312,7 @@ var MENU0 = [
     {n:"Shots de aguardiente",p:5000},{n:"Cerveza Nacional",p:5000},{n:"Cerveza Bruder",p:7000}]},
   {cat:"Postobon y Mas",ico:"🥤",ed:true,items:[
     {n:"Coca-Cola",p:3000},{n:"Postobon Manzana",p:2500},{n:"Postobon Uva",p:2500},
-    {n:"Postobon Naranja",p:2500},{n:"Postobon Hit",p:2500},{n:"Agua mineral",p:2000},
+    {n:"Postobon Naranja",p:2500},{n:"Postobon Hit",p:2500},{n:"Agua mineral",p:3000},
     {n:"Paletas de Arandano",p:3000}]}
 ];
 
@@ -360,6 +360,15 @@ if (!st.preciosSodasConfirmados) {
     st.preciosSodasConfirmados = true;
     save();
   }
+}
+if (!st.precioAguaMineralActualizado) {
+  for (const categoria of st.menu) {
+    for (const producto of categoria.items) {
+      if (producto.n === 'Agua mineral') producto.p = 3000;
+    }
+  }
+  st.precioAguaMineralActualizado = true;
+  save();
 }
 function g(id){return document.getElementById(id);}
 function fmt(n){if(n===null)return 'Precio pendiente';return '$'+Math.round(n||0).toLocaleString('es-CO');}
