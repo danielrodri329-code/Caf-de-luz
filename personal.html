@@ -1,0 +1,30 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Personal · Café de Luz</title>
+<style>*{box-sizing:border-box}body{max-width:720px;margin:auto;padding:20px;background:#181610;color:#fff3d7;font:18px system-ui}input,select,button{font:inherit;padding:10px;margin:5px 0;max-width:100%}button{background:#ffd26a;border:0;border-radius:6px;cursor:pointer}section,li{margin:12px 0}label{display:block}[hidden]{display:none!important}</style>
+<h1>Café de Luz · Personal</h1><form id="login"><label>Correo <input id="correo" type="email" required></label><label>Contraseña <input id="clave" type="password" required></label><button>Entrar</button></form>
+<button hidden id="salir">Salir</button><p id="aviso" role="status"></p><h2 id="puesto"></h2>
+<section hidden id="pedido"><label>Mesa <select id="mesa"></select></label><label>Producto <select id="producto"></select></label><button id="agregar">Agregar una unidad</button> <button id="quitar">Quitar una unidad</button><p id="resumen"></p><button id="enviar">Enviar pedido</button></section>
+<div id="tablero"></div>
+<script type="module">
+import {createClient} from 'https://esm.sh/@supabase/supabase-js@2';
+const db=createClient('https://egaoedzcoegtretszhyk.supabase.co','sb_publishable_cA4XnvQph71FwCxkVnrY9Q_79vfJO5E');
+const el=id=>document.getElementById(id);
+const precios=new Intl.NumberFormat('es-CO',{style:'currency',currency:'COP',maximumFractionDigits:0});
+let usuario,ocupado=false,leyendo=false,borrador;
+for(let i=1;i<=9;i++)el('mesa').add(new Option(i,i));
+function nuevo(){return {pedido:crypto.randomUUID(),mesa:1,items:{},enviado:false}}
+function guardar(){sessionStorage.setItem('pedido-'+usuario,JSON.stringify(borrador));pintar()}
+function pintar(){el('mesa').value=borrador.mesa;el('resumen').textContent=Object.entries(borrador.items).map(([p,n])=>n+' × '+p).join(' · ');for(const id of ['mesa','agregar','quitar'])el(id).disabled=borrador.enviado;el('enviar').disabled=ocupado||!Object.keys(borrador.items).length}
+async function rpc(accion,datos={}){const {data,error}=await db.rpc('cafe_operar',{accion,datos});if(error)throw error;return data}
+async function actuar(fn){if(ocupado)return;ocupado=true;try{await fn();el('aviso').textContent='Operación confirmada'}catch(e){el('aviso').textContent=e.message}finally{ocupado=false;if(usuario){pintar();await actualizar()}}}
+el('mesa').onchange=()=>{borrador.mesa=Number(el('mesa').value);guardar()};
+for(const [id,paso] of [['agregar',1],['quitar',-1]])el(id).onclick=()=>{const n=el('producto').value;if(!n)return;borrador.items[n]=(borrador.items[n]||0)+paso;if(borrador.items[n]<=0)delete borrador.items[n];guardar()};
+el('enviar').onclick=()=>actuar(async()=>{borrador.enviado=true;guardar();await rpc('enviar',borrador);borrador=nuevo();guardar()});
+function fila(txt,boton,fn){const row=document.createElement('p');row.textContent=txt+' ';if(boton){const b=document.createElement('button');b.textContent=boton;b.onclick=()=>actuar(fn);row.append(b)}el('tablero').append(row)}
+async function actualizar(){if(!usuario||leyendo)return;leyendo=true;try{const d=await rpc('ver');el('puesto').textContent=d.rol.toUpperCase();el('pedido').hidden=d.rol!=='mesero';if(!el('producto').options.length)for(const p of d.productos||[])el('producto').add(new Option(p.nombre+' · '+precios.format(p.precio),p.nombre));el('tablero').replaceChildren();
+for(const l of d.lineas||[])fila('Mesa '+l.mesa+' · '+l.cantidad+' × '+l.producto+' · '+l.estado,['cocina','barra'].includes(d.rol)?'Marcar listo':null,()=>rpc('listo',{id:l.id}));
+for(const c of d.cuentas||[])fila('Mesa '+c.mesa+' · '+precios.format(c.total),'Cobrar',async()=>{if(confirm('¿Confirmas el cobro de '+precios.format(c.total)+'?'))await rpc('cobrar',{id:c.cuenta,total:c.total})});
+if(!el('tablero').children.length)fila('Sin pedidos pendientes.');}catch(e){el('aviso').textContent=e.message}finally{leyendo=false}}
+async function iniciar(){const {data}=await db.auth.getSession();usuario=data.session?.user.id;if(!usuario)return;el('login').hidden=true;el('salir').hidden=false;borrador=JSON.parse(sessionStorage.getItem('pedido-'+usuario)||'null')||nuevo();pintar();await actualizar()}
+el('login').onsubmit=async e=>{e.preventDefault();const {error}=await db.auth.signInWithPassword({email:el('correo').value,password:el('clave').value});if(error)el('aviso').textContent=error.message;else await iniciar()};
+el('salir').onclick=async()=>{await db.auth.signOut();location.reload()};await iniciar();setInterval(()=>{if(!document.hidden)actualizar()},5000);
+</script></html>
